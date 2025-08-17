@@ -141,38 +141,63 @@ func callGeminiStream(message string, onChunk func(chunk string, isComplete bool
 		return mockStreamingResponse(message, onChunk)
 	}
 	
-	log.Printf("Starting to read gemini output character by character...")
+	log.Printf("Starting to read gemini output with UTF-8 rune processing...")
 	
-	// バイト単位で出力をリアルタイムで読み取り
-	buffer := make([]byte, 1)
+	// UTF-8対応のrune（文字）単位でストリーミング処理
 	var currentChunk strings.Builder
-	charCount := 0
+	
+	// より大きなバッファで読み取り、UTF-8文字を正しく処理
+	buffer := make([]byte, 4096)
+	var accumulated strings.Builder
+	runeCount := 0
 	
 	for {
 		n, err := stdout.Read(buffer)
 		if n > 0 {
-			char := string(buffer[0])
-			charCount++
-			currentChunk.WriteString(char)
+			// 読み取ったバイトを文字列に変換
+			text := string(buffer[:n])
+			accumulated.WriteString(text)
 			
-			// 単語境界（スペース、改行、句読点）で区切る
-			if char == " " || char == "\n" || char == "。" || char == "、" || char == "！" || char == "？" {
-				chunkText := currentChunk.String()
-				if len(strings.TrimSpace(chunkText)) > 0 {
-					log.Printf("Sending chunk %d (chars: %d): '%s'", charCount, len(chunkText), chunkText)
-					if err := onChunk(chunkText, false); err != nil {
-						log.Printf("Error in onChunk for chunk %d: %v", charCount, err)
-						cmd.Process.Kill()
-						return err
+			// 蓄積された文字列をrune単位で処理
+			accumulatedText := accumulated.String()
+			runes := []rune(accumulatedText)
+			
+			processedRunes := 0
+			for i, r := range runes {
+				runeCount++
+				char := string(r)
+				currentChunk.WriteString(char)
+				
+				// 日本語対応の単語境界（スペース、改行、句読点、助詞境界）で区切る
+				if char == " " || char == "\n" || char == "。" || char == "、" || char == "！" || char == "？" || 
+				   char == "」" || char == "』" || char == ")" || char == "）" || char == ":" || char == "：" ||
+				   char == "(" || char == "（" || char == "「" || char == "『" || char == "." || char == "," {
+					chunkText := currentChunk.String()
+					if len(strings.TrimSpace(chunkText)) > 0 {
+						log.Printf("Sending chunk %d (runes: %d): '%s'", runeCount, len([]rune(chunkText)), chunkText)
+						if err := onChunk(chunkText, false); err != nil {
+							log.Printf("Error in onChunk for chunk %d: %v", runeCount, err)
+							cmd.Process.Kill()
+							return err
+						}
 					}
+					currentChunk.Reset()
 				}
-				currentChunk.Reset()
+				processedRunes = i + 1
+			}
+			
+			// 処理済みの部分を蓄積バッファから削除
+			if processedRunes < len(runes) {
+				accumulated.Reset()
+				accumulated.WriteString(string(runes[processedRunes:]))
+			} else {
+				accumulated.Reset()
 			}
 		}
 		
 		if err != nil {
 			if err.Error() == "EOF" {
-				log.Printf("Reached EOF, total characters processed: %d", charCount)
+				log.Printf("Reached EOF, total runes processed: %d", runeCount)
 				break
 			}
 			log.Printf("Error reading gemini output: %v", err)
@@ -223,16 +248,21 @@ func mockStreamingResponse(message string, onChunk func(chunk string, isComplete
 		char := string(r)
 		currentChunk.WriteString(char)
 		
-		// 単語境界で区切る
-		if char == " " || char == "。" || char == "、" || char == "！" || char == "？" || i == len(runes)-1 {
+		// 日本語対応の単語境界で区切る
+		if char == " " || char == "。" || char == "、" || char == "！" || char == "？" || 
+		   char == "」" || char == "』" || char == ")" || char == "）" || char == ":" || char == "：" ||
+		   char == "(" || char == "（" || char == "「" || char == "『" || char == "." || char == "," ||
+		   i == len(runes)-1 {
 			chunkText := currentChunk.String()
 			isComplete := i == len(runes)-1
 			
-			log.Printf("Sending mock chunk %d/%d: '%s' (complete: %v)", i+1, len(runes), chunkText, isComplete)
-			
-			if err := onChunk(chunkText, isComplete); err != nil {
-				log.Printf("Error in mock onChunk: %v", err)
-				return err
+			if len(strings.TrimSpace(chunkText)) > 0 {
+				log.Printf("Sending mock chunk %d/%d: '%s' (complete: %v)", i+1, len(runes), chunkText, isComplete)
+				
+				if err := onChunk(chunkText, isComplete); err != nil {
+					log.Printf("Error in mock onChunk: %v", err)
+					return err
+				}
 			}
 			
 			currentChunk.Reset()
