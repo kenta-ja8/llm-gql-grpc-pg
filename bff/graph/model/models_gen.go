@@ -10,6 +10,15 @@ type Message struct {
 	Timestamp  int    `json:"timestamp"`
 }
 
+type MessageChunk struct {
+	ID              string `json:"id"`
+	UserID          string `json:"userId"`
+	Message         string `json:"message"`
+	AiResponseChunk string `json:"aiResponseChunk"`
+	IsComplete      bool   `json:"isComplete"`
+	Timestamp       int    `json:"timestamp"`
+}
+
 type Mutation struct {
 }
 

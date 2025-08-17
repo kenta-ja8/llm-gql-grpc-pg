@@ -24,6 +24,19 @@ export const MESSAGE_SUBSCRIPTION = gql`
   }
 `;
 
+export const MESSAGE_STREAMING_SUBSCRIPTION = gql`
+  subscription MessageStreaming {
+    messageStreaming {
+      id
+      userId
+      message
+      aiResponseChunk
+      isComplete
+      timestamp
+    }
+  }
+`;
+
 export const HELLO_QUERY = gql`
   query Hello {
     hello

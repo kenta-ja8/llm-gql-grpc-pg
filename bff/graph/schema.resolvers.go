@@ -7,6 +7,7 @@ package graph
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/kenta/llm-gql-grpc/bff/graph/generated"
@@ -30,10 +31,36 @@ func (r *mutationResolver) SendMessage(ctx context.Context, userID string, messa
 		Timestamp:  int(resp.Timestamp),
 	}
 
-	// Publish to subscribers
+	// ストリーミング配信を別ゴルーチンで実行
+	go r.streamAIResponse(resp.Id, resp.UserId, resp.Message, resp.AiResponse, resp.Timestamp)
+
+	// 従来のsubscriberにも通知
 	r.MessageBroker.Publish(gqlMessage)
 
 	return gqlMessage, nil
+}
+
+// AI応答をストリーミング配信する
+func (r *mutationResolver) streamAIResponse(id, userID, message, aiResponse string, timestamp int64) {
+	// AI応答を単語単位で分割してストリーミング
+	words := strings.Fields(aiResponse)
+	
+	for i, word := range words {
+		// 各単語をストリーミング配信
+		chunk := &model.MessageChunk{
+			ID:              id,
+			UserID:          userID,
+			Message:         message,
+			AiResponseChunk: word + " ",
+			IsComplete:      i == len(words)-1, // 最後の単語の場合はcomplete
+			Timestamp:       int(timestamp),
+		}
+		
+		r.MessageBroker.PublishStreaming(chunk)
+		
+		// ストリーミング効果のために少し待機
+		time.Sleep(100 * time.Millisecond)
+	}
 }
 
 // Hello is the resolver for the hello field.
@@ -45,16 +72,33 @@ func (r *queryResolver) Hello(ctx context.Context) (string, error) {
 func (r *subscriptionResolver) MessageAdded(ctx context.Context) (<-chan *model.Message, error) {
 	// Generate unique subscriber ID using timestamp
 	subscriberID := fmt.Sprintf("subscriber_%d", time.Now().UnixNano())
-	
+
 	// Subscribe to broker
 	ch := r.MessageBroker.Subscribe(subscriberID)
-	
+
 	// Clean up when context is cancelled
 	go func() {
 		<-ctx.Done()
 		r.MessageBroker.Unsubscribe(subscriberID)
 	}()
-	
+
+	return ch, nil
+}
+
+// MessageStreaming is the resolver for the messageStreaming field.
+func (r *subscriptionResolver) MessageStreaming(ctx context.Context) (<-chan *model.MessageChunk, error) {
+	// Generate unique subscriber ID using timestamp
+	subscriberID := fmt.Sprintf("streaming_subscriber_%d", time.Now().UnixNano())
+
+	// Subscribe to streaming broker
+	ch := r.MessageBroker.SubscribeStreaming(subscriberID)
+
+	// Clean up when context is cancelled
+	go func() {
+		<-ctx.Done()
+		r.MessageBroker.UnsubscribeStreaming(subscriberID)
+	}()
+
 	return ch, nil
 }
 
@@ -70,3 +114,4 @@ func (r *Resolver) Subscription() generated.SubscriptionResolver { return &subsc
 type mutationResolver struct{ *Resolver }
 type queryResolver struct{ *Resolver }
 type subscriptionResolver struct{ *Resolver }
+

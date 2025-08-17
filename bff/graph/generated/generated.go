@@ -56,6 +56,15 @@ type ComplexityRoot struct {
 		UserID     func(childComplexity int) int
 	}
 
+	MessageChunk struct {
+		AiResponseChunk func(childComplexity int) int
+		ID              func(childComplexity int) int
+		IsComplete      func(childComplexity int) int
+		Message         func(childComplexity int) int
+		Timestamp       func(childComplexity int) int
+		UserID          func(childComplexity int) int
+	}
+
 	Mutation struct {
 		SendMessage func(childComplexity int, userID string, message string) int
 	}
@@ -65,7 +74,8 @@ type ComplexityRoot struct {
 	}
 
 	Subscription struct {
-		MessageAdded func(childComplexity int) int
+		MessageAdded     func(childComplexity int) int
+		MessageStreaming func(childComplexity int) int
 	}
 }
 
@@ -77,6 +87,7 @@ type QueryResolver interface {
 }
 type SubscriptionResolver interface {
 	MessageAdded(ctx context.Context) (<-chan *model.Message, error)
+	MessageStreaming(ctx context.Context) (<-chan *model.MessageChunk, error)
 }
 
 type executableSchema struct {
@@ -133,6 +144,48 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.Message.UserID(childComplexity), true
 
+	case "MessageChunk.aiResponseChunk":
+		if e.complexity.MessageChunk.AiResponseChunk == nil {
+			break
+		}
+
+		return e.complexity.MessageChunk.AiResponseChunk(childComplexity), true
+
+	case "MessageChunk.id":
+		if e.complexity.MessageChunk.ID == nil {
+			break
+		}
+
+		return e.complexity.MessageChunk.ID(childComplexity), true
+
+	case "MessageChunk.isComplete":
+		if e.complexity.MessageChunk.IsComplete == nil {
+			break
+		}
+
+		return e.complexity.MessageChunk.IsComplete(childComplexity), true
+
+	case "MessageChunk.message":
+		if e.complexity.MessageChunk.Message == nil {
+			break
+		}
+
+		return e.complexity.MessageChunk.Message(childComplexity), true
+
+	case "MessageChunk.timestamp":
+		if e.complexity.MessageChunk.Timestamp == nil {
+			break
+		}
+
+		return e.complexity.MessageChunk.Timestamp(childComplexity), true
+
+	case "MessageChunk.userId":
+		if e.complexity.MessageChunk.UserID == nil {
+			break
+		}
+
+		return e.complexity.MessageChunk.UserID(childComplexity), true
+
 	case "Mutation.sendMessage":
 		if e.complexity.Mutation.SendMessage == nil {
 			break
@@ -158,6 +211,13 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Subscription.MessageAdded(childComplexity), true
+
+	case "Subscription.messageStreaming":
+		if e.complexity.Subscription.MessageStreaming == nil {
+			break
+		}
+
+		return e.complexity.Subscription.MessageStreaming(childComplexity), true
 
 	}
 	return 0, false
@@ -288,6 +348,16 @@ var sources = []*ast.Source{
   timestamp: Int!
 }
 
+# ストリーミング中のメッセージ状態
+type MessageChunk {
+  id: ID!
+  userId: String!
+  message: String!
+  aiResponseChunk: String!  # AI応答の一部分
+  isComplete: Boolean!      # 応答が完了したかどうか
+  timestamp: Int!
+}
+
 type Query {
   # Placeholder query to satisfy GraphQL requirements
   hello: String!
@@ -299,6 +369,8 @@ type Mutation {
 
 type Subscription {
   messageAdded: Message!
+  # ストリーミング応答用のサブスクリプション
+  messageStreaming: MessageChunk!
 }`, BuiltIn: false},
 }
 var parsedSchema = gqlparser.MustLoadSchema(sources...)
@@ -596,6 +668,270 @@ func (ec *executionContext) _Message_timestamp(ctx context.Context, field graphq
 func (ec *executionContext) fieldContext_Message_timestamp(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "Message",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MessageChunk_id(ctx context.Context, field graphql.CollectedField, obj *model.MessageChunk) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_MessageChunk_id(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.ID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNID2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_MessageChunk_id(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MessageChunk",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MessageChunk_userId(ctx context.Context, field graphql.CollectedField, obj *model.MessageChunk) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_MessageChunk_userId(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.UserID, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_MessageChunk_userId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MessageChunk",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MessageChunk_message(ctx context.Context, field graphql.CollectedField, obj *model.MessageChunk) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_MessageChunk_message(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Message, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_MessageChunk_message(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MessageChunk",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MessageChunk_aiResponseChunk(ctx context.Context, field graphql.CollectedField, obj *model.MessageChunk) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_MessageChunk_aiResponseChunk(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.AiResponseChunk, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(string)
+	fc.Result = res
+	return ec.marshalNString2string(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_MessageChunk_aiResponseChunk(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MessageChunk",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MessageChunk_isComplete(ctx context.Context, field graphql.CollectedField, obj *model.MessageChunk) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_MessageChunk_isComplete(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.IsComplete, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(bool)
+	fc.Result = res
+	return ec.marshalNBoolean2bool(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_MessageChunk_isComplete(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MessageChunk",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _MessageChunk_timestamp(ctx context.Context, field graphql.CollectedField, obj *model.MessageChunk) (ret graphql.Marshaler) {
+	fc, err := ec.fieldContext_MessageChunk_timestamp(ctx, field)
+	if err != nil {
+		return graphql.Null
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = graphql.Null
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return obj.Timestamp, nil
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return graphql.Null
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return graphql.Null
+	}
+	res := resTmp.(int)
+	fc.Result = res
+	return ec.marshalNInt2int(ctx, field.Selections, res)
+}
+
+func (ec *executionContext) fieldContext_MessageChunk_timestamp(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "MessageChunk",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -913,6 +1249,78 @@ func (ec *executionContext) fieldContext_Subscription_messageAdded(_ context.Con
 				return ec.fieldContext_Message_timestamp(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type Message", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Subscription_messageStreaming(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
+	fc, err := ec.fieldContext_Subscription_messageStreaming(ctx, field)
+	if err != nil {
+		return nil
+	}
+	ctx = graphql.WithFieldContext(ctx, fc)
+	defer func() {
+		if r := recover(); r != nil {
+			ec.Error(ctx, ec.Recover(ctx, r))
+			ret = nil
+		}
+	}()
+	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
+		ctx = rctx // use context from middleware stack in children
+		return ec.resolvers.Subscription().MessageStreaming(rctx)
+	})
+	if err != nil {
+		ec.Error(ctx, err)
+		return nil
+	}
+	if resTmp == nil {
+		if !graphql.HasFieldError(ctx, fc) {
+			ec.Errorf(ctx, "must not be null")
+		}
+		return nil
+	}
+	return func(ctx context.Context) graphql.Marshaler {
+		select {
+		case res, ok := <-resTmp.(<-chan *model.MessageChunk):
+			if !ok {
+				return nil
+			}
+			return graphql.WriterFunc(func(w io.Writer) {
+				w.Write([]byte{'{'})
+				graphql.MarshalString(field.Alias).MarshalGQL(w)
+				w.Write([]byte{':'})
+				ec.marshalNMessageChunk2ᚖgithubᚗcomᚋkentaᚋllmᚑgqlᚑgrpcᚋbffᚋgraphᚋmodelᚐMessageChunk(ctx, field.Selections, res).MarshalGQL(w)
+				w.Write([]byte{'}'})
+			})
+		case <-ctx.Done():
+			return nil
+		}
+	}
+}
+
+func (ec *executionContext) fieldContext_Subscription_messageStreaming(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Subscription",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "id":
+				return ec.fieldContext_MessageChunk_id(ctx, field)
+			case "userId":
+				return ec.fieldContext_MessageChunk_userId(ctx, field)
+			case "message":
+				return ec.fieldContext_MessageChunk_message(ctx, field)
+			case "aiResponseChunk":
+				return ec.fieldContext_MessageChunk_aiResponseChunk(ctx, field)
+			case "isComplete":
+				return ec.fieldContext_MessageChunk_isComplete(ctx, field)
+			case "timestamp":
+				return ec.fieldContext_MessageChunk_timestamp(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type MessageChunk", field.Name)
 		},
 	}
 	return fc, nil
@@ -2936,6 +3344,70 @@ func (ec *executionContext) _Message(ctx context.Context, sel ast.SelectionSet, 
 	return out
 }
 
+var messageChunkImplementors = []string{"MessageChunk"}
+
+func (ec *executionContext) _MessageChunk(ctx context.Context, sel ast.SelectionSet, obj *model.MessageChunk) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, messageChunkImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("MessageChunk")
+		case "id":
+			out.Values[i] = ec._MessageChunk_id(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "userId":
+			out.Values[i] = ec._MessageChunk_userId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "message":
+			out.Values[i] = ec._MessageChunk_message(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "aiResponseChunk":
+			out.Values[i] = ec._MessageChunk_aiResponseChunk(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "isComplete":
+			out.Values[i] = ec._MessageChunk_isComplete(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "timestamp":
+			out.Values[i] = ec._MessageChunk_timestamp(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var mutationImplementors = []string{"Mutation"}
 
 func (ec *executionContext) _Mutation(ctx context.Context, sel ast.SelectionSet) graphql.Marshaler {
@@ -3072,6 +3544,8 @@ func (ec *executionContext) _Subscription(ctx context.Context, sel ast.Selection
 	switch fields[0].Name {
 	case "messageAdded":
 		return ec._Subscription_messageAdded(ctx, fields[0])
+	case "messageStreaming":
+		return ec._Subscription_messageStreaming(ctx, fields[0])
 	default:
 		panic("unknown field " + strconv.Quote(fields[0].Name))
 	}
@@ -3472,6 +3946,20 @@ func (ec *executionContext) marshalNMessage2ᚖgithubᚗcomᚋkentaᚋllmᚑgql�
 		return graphql.Null
 	}
 	return ec._Message(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNMessageChunk2githubᚗcomᚋkentaᚋllmᚑgqlᚑgrpcᚋbffᚋgraphᚋmodelᚐMessageChunk(ctx context.Context, sel ast.SelectionSet, v model.MessageChunk) graphql.Marshaler {
+	return ec._MessageChunk(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNMessageChunk2ᚖgithubᚗcomᚋkentaᚋllmᚑgqlᚑgrpcᚋbffᚋgraphᚋmodelᚐMessageChunk(ctx context.Context, sel ast.SelectionSet, v *model.MessageChunk) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._MessageChunk(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNString2string(ctx context.Context, v any) (string, error) {

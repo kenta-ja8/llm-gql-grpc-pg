@@ -6,6 +6,16 @@ type Message {
   timestamp: Int!
 }
 
+# ストリーミング中のメッセージ状態
+type MessageChunk {
+  id: ID!
+  userId: String!
+  message: String!
+  aiResponseChunk: String!  # AI応答の一部分
+  isComplete: Boolean!      # 応答が完了したかどうか
+  timestamp: Int!
+}
+
 type Query {
   # Placeholder query to satisfy GraphQL requirements
   hello: String!
@@ -17,4 +27,6 @@ type Mutation {
 
 type Subscription {
   messageAdded: Message!
+  # ストリーミング応答用のサブスクリプション
+  messageStreaming: MessageChunk!
 }
