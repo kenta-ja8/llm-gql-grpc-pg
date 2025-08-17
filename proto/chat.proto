@@ -6,6 +6,7 @@ option go_package = "github.com/kenta/llm-gql-grpc/proto/chat";
 
 service ChatService {
   rpc SendMessage(MessageRequest) returns (MessageResponse);
+  rpc SendMessageStream(MessageRequest) returns (stream MessageChunk);
 }
 
 message MessageRequest {
@@ -19,4 +20,13 @@ message MessageResponse {
   string message = 3;
   string ai_response = 4;
   int64 timestamp = 5;
+}
+
+message MessageChunk {
+  string id = 1;
+  string user_id = 2;
+  string message = 3;
+  string ai_response_chunk = 4;
+  bool is_complete = 5;
+  int64 timestamp = 6;
 }

@@ -74,7 +74,6 @@ type ComplexityRoot struct {
 	}
 
 	Subscription struct {
-		MessageAdded     func(childComplexity int) int
 		MessageStreaming func(childComplexity int) int
 	}
 }
@@ -86,7 +85,6 @@ type QueryResolver interface {
 	Hello(ctx context.Context) (string, error)
 }
 type SubscriptionResolver interface {
-	MessageAdded(ctx context.Context) (<-chan *model.Message, error)
 	MessageStreaming(ctx context.Context) (<-chan *model.MessageChunk, error)
 }
 
@@ -204,13 +202,6 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.Hello(childComplexity), true
-
-	case "Subscription.messageAdded":
-		if e.complexity.Subscription.MessageAdded == nil {
-			break
-		}
-
-		return e.complexity.Subscription.MessageAdded(childComplexity), true
 
 	case "Subscription.messageStreaming":
 		if e.complexity.Subscription.MessageStreaming == nil {
@@ -368,7 +359,6 @@ type Mutation {
 }
 
 type Subscription {
-  messageAdded: Message!
   # ストリーミング応答用のサブスクリプション
   messageStreaming: MessageChunk!
 }`, BuiltIn: false},
@@ -1179,76 +1169,6 @@ func (ec *executionContext) fieldContext_Query___schema(_ context.Context, field
 				return ec.fieldContext___Schema_directives(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type __Schema", field.Name)
-		},
-	}
-	return fc, nil
-}
-
-func (ec *executionContext) _Subscription_messageAdded(ctx context.Context, field graphql.CollectedField) (ret func(ctx context.Context) graphql.Marshaler) {
-	fc, err := ec.fieldContext_Subscription_messageAdded(ctx, field)
-	if err != nil {
-		return nil
-	}
-	ctx = graphql.WithFieldContext(ctx, fc)
-	defer func() {
-		if r := recover(); r != nil {
-			ec.Error(ctx, ec.Recover(ctx, r))
-			ret = nil
-		}
-	}()
-	resTmp, err := ec.ResolverMiddleware(ctx, func(rctx context.Context) (any, error) {
-		ctx = rctx // use context from middleware stack in children
-		return ec.resolvers.Subscription().MessageAdded(rctx)
-	})
-	if err != nil {
-		ec.Error(ctx, err)
-		return nil
-	}
-	if resTmp == nil {
-		if !graphql.HasFieldError(ctx, fc) {
-			ec.Errorf(ctx, "must not be null")
-		}
-		return nil
-	}
-	return func(ctx context.Context) graphql.Marshaler {
-		select {
-		case res, ok := <-resTmp.(<-chan *model.Message):
-			if !ok {
-				return nil
-			}
-			return graphql.WriterFunc(func(w io.Writer) {
-				w.Write([]byte{'{'})
-				graphql.MarshalString(field.Alias).MarshalGQL(w)
-				w.Write([]byte{':'})
-				ec.marshalNMessage2ᚖgithubᚗcomᚋkentaᚋllmᚑgqlᚑgrpcᚋbffᚋgraphᚋmodelᚐMessage(ctx, field.Selections, res).MarshalGQL(w)
-				w.Write([]byte{'}'})
-			})
-		case <-ctx.Done():
-			return nil
-		}
-	}
-}
-
-func (ec *executionContext) fieldContext_Subscription_messageAdded(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	fc = &graphql.FieldContext{
-		Object:     "Subscription",
-		Field:      field,
-		IsMethod:   true,
-		IsResolver: true,
-		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
-			switch field.Name {
-			case "id":
-				return ec.fieldContext_Message_id(ctx, field)
-			case "userId":
-				return ec.fieldContext_Message_userId(ctx, field)
-			case "message":
-				return ec.fieldContext_Message_message(ctx, field)
-			case "aiResponse":
-				return ec.fieldContext_Message_aiResponse(ctx, field)
-			case "timestamp":
-				return ec.fieldContext_Message_timestamp(ctx, field)
-			}
-			return nil, fmt.Errorf("no field named %q was found under type Message", field.Name)
 		},
 	}
 	return fc, nil
@@ -3542,8 +3462,6 @@ func (ec *executionContext) _Subscription(ctx context.Context, sel ast.Selection
 	}
 
 	switch fields[0].Name {
-	case "messageAdded":
-		return ec._Subscription_messageAdded(ctx, fields[0])
 	case "messageStreaming":
 		return ec._Subscription_messageStreaming(ctx, fields[0])
 	default:

@@ -1,14 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useMutation, useSubscription } from '@apollo/client';
-import { SEND_MESSAGE, MESSAGE_SUBSCRIPTION, MESSAGE_STREAMING_SUBSCRIPTION } from '../graphql/queries';
+import { SEND_MESSAGE, MESSAGE_STREAMING_SUBSCRIPTION } from '../graphql/queries';
 
-interface Message {
-  id: string;
-  userId: string;
-  message: string;
-  aiResponse: string;
-  timestamp: number;
-}
 
 interface ChatMessage {
   id: string;
@@ -32,7 +25,6 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({ userId }) => {
 
   const [sendMessage] = useMutation(SEND_MESSAGE);
 
-  const { data: subscriptionData } = useSubscription(MESSAGE_SUBSCRIPTION);
   const { data: streamingData } = useSubscription(MESSAGE_STREAMING_SUBSCRIPTION);
 
   // Auto-scroll to bottom when new messages arrive
@@ -44,58 +36,18 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({ userId }) => {
     scrollToBottom();
   }, [chatMessages]);
 
-  // Handle subscription data - fallback for non-streaming messages
-  useEffect(() => {
-    if (subscriptionData?.messageAdded) {
-      const newMessage = subscriptionData.messageAdded;
-      
-      setChatMessages(prev => {
-        // ストリーミングメッセージが既に存在する場合は、従来のサブスクリプションを無視
-        const existingAiMsg = prev.find(msg => msg.id === newMessage.id && !msg.isUser);
-        if (existingAiMsg) {
-          console.log('🔄 ストリーミング中のため従来のサブスクリプションをスキップ:', newMessage.id);
-          return prev; // ストリーミング中なので何もしない
-        }
-        
-        // Remove any optimistic user message for this response
-        const withoutOptimistic = prev.filter(msg => 
-          !(msg.isOptimistic && msg.text === newMessage.message)
-        );
-        
-        // Add user message only if it doesn't exist
-        const userMsgExists = prev.some(msg => msg.id === `user_${newMessage.id}`);
-        const userMsg: ChatMessage | null = !userMsgExists ? {
-          id: `user_${newMessage.id}`,
-          text: newMessage.message,
-          isUser: true,
-          timestamp: newMessage.timestamp,
-        } : null;
-        
-        // Add AI message only if no streaming version exists
-        const aiMsg: ChatMessage = {
-          id: newMessage.id,
-          text: newMessage.aiResponse,
-          isUser: false,
-          timestamp: newMessage.timestamp,
-          isStreaming: false,
-        };
-        
-        const newMessages = userMsg ? [userMsg, aiMsg] : [aiMsg];
-        return [...withoutOptimistic, ...newMessages];
-      });
-      setIsLoading(false);
-    }
-  }, [subscriptionData]);
 
   // Handle streaming data
   useEffect(() => {
     if (streamingData?.messageStreaming) {
       const chunk = streamingData.messageStreaming;
+      console.log(`🎯 Frontend received chunk: ID=${chunk.id}, chunk="${chunk.aiResponseChunk}", complete=${chunk.isComplete}`);
       
       // ストリーミングメッセージの状態を更新し、同時にチャットメッセージも更新
       setStreamingMessages(prev => {
         const currentText = prev[chunk.id] || '';
         const newText = currentText + chunk.aiResponseChunk;
+        console.log(`📝 Accumulating text for ${chunk.id}: "${currentText}" + "${chunk.aiResponseChunk}" = "${newText}"`);
         
         // 同時にチャットメッセージも更新
         setChatMessages(chatPrev => {
@@ -103,21 +55,26 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({ userId }) => {
           
           if (existingIndex >= 0) {
             // 既存のAIメッセージを更新
+            console.log(`✏️ Updating existing AI message at index ${existingIndex} with text: "${newText}"`);
             const updated = [...chatPrev];
             updated[existingIndex] = {
               ...updated[existingIndex],
               text: newText, // 累積されたテキストを使用
               isStreaming: !chunk.isComplete,
             };
+            console.log(`✅ Updated message:`, updated[existingIndex]);
             return updated;
           } else {
             // 新しいストリーミングメッセージの場合、ユーザーメッセージと一緒に追加
+            console.log(`🆕 Creating new streaming message for ID: ${chunk.id}`);
             const userMsgExists = chatPrev.some(msg => msg.id === `user_${chunk.id}`);
+            console.log(`👤 User message exists: ${userMsgExists}`);
             
             // optimisticメッセージを削除
             const withoutOptimistic = chatPrev.filter(msg => 
               !(msg.isOptimistic && msg.isUser)
             );
+            console.log(`🗑️ After removing optimistic messages: ${withoutOptimistic.length} messages remain`);
             
             const messages = [...withoutOptimistic];
             
@@ -130,6 +87,7 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({ userId }) => {
                 timestamp: chunk.timestamp,
               };
               messages.push(userMsg);
+              console.log(`👤 Added user message: "${chunk.message}"`);
             }
             
             // AIメッセージを追加
@@ -141,6 +99,8 @@ export const ChatInterface: React.FC<ChatInterfaceProps> = ({ userId }) => {
               isStreaming: !chunk.isComplete,
             };
             messages.push(aiMsg);
+            console.log(`🤖 Added AI message: "${newText}" (streaming: ${!chunk.isComplete})`);
+            console.log(`📊 Total messages after update: ${messages.length}`);
             
             return messages;
           }

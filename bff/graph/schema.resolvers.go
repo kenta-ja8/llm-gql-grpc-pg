@@ -7,82 +7,38 @@ package graph
 import (
 	"context"
 	"fmt"
-	"strings"
+	"log"
 	"time"
 
+	chat "github.com/kenta/llm-gql-grpc/backend/proto"
 	"github.com/kenta/llm-gql-grpc/bff/graph/generated"
 	"github.com/kenta/llm-gql-grpc/bff/graph/model"
 )
 
 // SendMessage is the resolver for the sendMessage field.
 func (r *mutationResolver) SendMessage(ctx context.Context, userID string, message string) (*model.Message, error) {
-	// Call backend HTTP API
-	resp, err := r.ChatClient.SendMessage(ctx, userID, message)
-	if err != nil {
-		return nil, fmt.Errorf("failed to send message: %w", err)
-	}
+	// 真のストリーミング配信を別ゴルーチンで実行
+	messageID := generateID()
+	timestamp := time.Now().Unix()
 
-	// Convert gRPC response to GraphQL model
+	// 即座に空のレスポンスを返す（ストリーミングが主要な応答方法）
 	gqlMessage := &model.Message{
-		ID:         resp.Id,
-		UserID:     resp.UserId,
-		Message:    resp.Message,
-		AiResponse: resp.AiResponse,
-		Timestamp:  int(resp.Timestamp),
+		ID:         messageID,
+		UserID:     userID,
+		Message:    message,
+		AiResponse: "", // ストリーミングで配信されるため空
+		Timestamp:  int(timestamp),
 	}
 
-	// ストリーミング配信を別ゴルーチンで実行
-	go r.streamAIResponse(resp.Id, resp.UserId, resp.Message, resp.AiResponse, resp.Timestamp)
-
-	// 従来のsubscriberにも通知
-	r.MessageBroker.Publish(gqlMessage)
+	// リアルタイムストリーミングを開始（独立したcontextを使用）
+	go r.streamAIResponseReal(context.Background(), messageID, userID, message, timestamp)
 
 	return gqlMessage, nil
-}
-
-// AI応答をストリーミング配信する
-func (r *mutationResolver) streamAIResponse(id, userID, message, aiResponse string, timestamp int64) {
-	// AI応答を単語単位で分割してストリーミング
-	words := strings.Fields(aiResponse)
-	
-	for i, word := range words {
-		// 各単語をストリーミング配信
-		chunk := &model.MessageChunk{
-			ID:              id,
-			UserID:          userID,
-			Message:         message,
-			AiResponseChunk: word + " ",
-			IsComplete:      i == len(words)-1, // 最後の単語の場合はcomplete
-			Timestamp:       int(timestamp),
-		}
-		
-		r.MessageBroker.PublishStreaming(chunk)
-		
-		// ストリーミング効果のために少し待機
-		time.Sleep(100 * time.Millisecond)
-	}
 }
 
 // Hello is the resolver for the hello field.
 func (r *queryResolver) Hello(ctx context.Context) (string, error) {
 	return "Hello from GraphQL BFF!", nil
-}
-
-// MessageAdded is the resolver for the messageAdded field.
-func (r *subscriptionResolver) MessageAdded(ctx context.Context) (<-chan *model.Message, error) {
-	// Generate unique subscriber ID using timestamp
-	subscriberID := fmt.Sprintf("subscriber_%d", time.Now().UnixNano())
-
-	// Subscribe to broker
-	ch := r.MessageBroker.Subscribe(subscriberID)
-
-	// Clean up when context is cancelled
-	go func() {
-		<-ctx.Done()
-		r.MessageBroker.Unsubscribe(subscriberID)
-	}()
-
-	return ch, nil
 }
 
 // MessageStreaming is the resolver for the messageStreaming field.
@@ -111,7 +67,55 @@ func (r *Resolver) Query() generated.QueryResolver { return &queryResolver{r} }
 // Subscription returns generated.SubscriptionResolver implementation.
 func (r *Resolver) Subscription() generated.SubscriptionResolver { return &subscriptionResolver{r} }
 
+// リアルタイムAI応答ストリーミング配信
+func (r *mutationResolver) streamAIResponseReal(ctx context.Context, id, userID, message string, timestamp int64) {
+	log.Printf("Starting real streaming for message ID: %s, user: %s", id, userID)
+	
+	chunkCount := 0
+	// gRPCストリーミングクライアントを使用してリアルタイム配信
+	err := r.ChatClient.SendMessageStream(ctx, userID, message, func(grpcChunk *chat.MessageChunk) error {
+		chunkCount++
+		log.Printf("Received gRPC chunk %d: '%s' (complete: %v)", chunkCount, grpcChunk.AiResponseChunk, grpcChunk.IsComplete)
+		
+		// gRPCチャンクをGraphQLモデルに変換
+		chunk := &model.MessageChunk{
+			ID:              id, // GraphQL側で生成したIDを使用
+			UserID:          grpcChunk.UserId,
+			Message:         grpcChunk.Message,
+			AiResponseChunk: grpcChunk.AiResponseChunk,
+			IsComplete:      grpcChunk.IsComplete,
+			Timestamp:       int(timestamp), // GraphQL側のタイムスタンプを使用
+		}
+		
+		// MessageBrokerに即座に配信
+		log.Printf("Publishing chunk %d to message broker", chunkCount)
+		r.MessageBroker.Publish(chunk)
+		return nil
+	})
+
+	if err != nil {
+		log.Printf("Error in streaming AI response: %v", err)
+		// エラーの場合は完了チャンクを送信
+		errorChunk := &model.MessageChunk{
+			ID:              id,
+			UserID:          userID,
+			Message:         message,
+			AiResponseChunk: "エラーが発生しました。",
+			IsComplete:      true,
+			Timestamp:       int(timestamp),
+		}
+		log.Printf("Publishing error chunk to message broker")
+		r.MessageBroker.Publish(errorChunk)
+	}
+	
+	log.Printf("Streaming completed for message ID: %s, total chunks: %d", id, chunkCount)
+}
+
+// IDを生成するヘルパー関数
+func generateID() string {
+	return fmt.Sprintf("msg_%d", time.Now().UnixNano())
+}
+
 type mutationResolver struct{ *Resolver }
 type queryResolver struct{ *Resolver }
 type subscriptionResolver struct{ *Resolver }
-

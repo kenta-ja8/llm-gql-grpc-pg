@@ -26,7 +26,6 @@ type Mutation {
 }
 
 type Subscription {
-  messageAdded: Message!
   # ストリーミング応答用のサブスクリプション
   messageStreaming: MessageChunk!
 }

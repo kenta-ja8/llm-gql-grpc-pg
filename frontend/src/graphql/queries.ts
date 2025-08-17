@@ -12,18 +12,6 @@ export const SEND_MESSAGE = gql`
   }
 `;
 
-export const MESSAGE_SUBSCRIPTION = gql`
-  subscription MessageAdded {
-    messageAdded {
-      id
-      userId
-      message
-      aiResponse
-      timestamp
-    }
-  }
-`;
-
 export const MESSAGE_STREAMING_SUBSCRIPTION = gql`
   subscription MessageStreaming {
     messageStreaming {

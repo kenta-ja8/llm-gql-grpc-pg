@@ -74,6 +74,12 @@ class SSELink extends ApolloLink {
                     const data = JSON.parse(dataStr);
                     console.log('📨 SSE Link: Received message:', data);
                     
+                    // ストリーミングデータの詳細ログ
+                    if (data.data?.messageStreaming) {
+                      const chunk = data.data.messageStreaming;
+                      console.log(`🔥 Chunk received: ID=${chunk.id}, chunk="${chunk.aiResponseChunk}", complete=${chunk.isComplete}`);
+                    }
+                    
                     if (data.errors) {
                       observer.error(new Error(data.errors[0].message));
                       return;
