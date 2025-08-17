@@ -3,15 +3,22 @@
   "version": "1.0.0",
   "description": "Chat application with React, GraphQL, and gRPC",
   "scripts": {
-    "proto:get-deps": "cd tools && go get google.golang.org/protobuf/cmd/protoc-gen-go@latest && go get google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest",
-    "proto:build-plugins": "cd tools && mkdir -p bin && go build -o bin/protoc-gen-go google.golang.org/protobuf/cmd/protoc-gen-go && go build -o bin/protoc-gen-go-grpc google.golang.org/grpc/cmd/protoc-gen-go-grpc",
-    "proto:run": "PATH=\"tools/bin:$PATH\" protoc --go_out=backend/proto --go_opt=paths=source_relative --go-grpc_out=backend/proto --go-grpc_opt=paths=source_relative -I proto proto/chat.proto",
-    "proto:clean": "rm -rf tools/bin",
-    "proto:gen": "pnpm run proto:get-deps && pnpm run proto:build-plugins && pnpm run proto:run && pnpm run proto:clean",
+    "proto:build": "cd backend && go build -o ../protoc-gen-go google.golang.org/protobuf/cmd/protoc-gen-go && go build -o ../protoc-gen-go-grpc google.golang.org/grpc/cmd/protoc-gen-go-grpc",
+    "proto:run": "protoc --plugin=protoc-gen-go=./protoc-gen-go --plugin=protoc-gen-go-grpc=./protoc-gen-go-grpc --go_out=backend/proto --go_opt=paths=source_relative --go-grpc_out=backend/proto --go-grpc_opt=paths=source_relative -I proto proto/chat.proto",
+    "proto:cleanup": "rm -f protoc-gen-go protoc-gen-go-grpc",
+    "proto:gen": "pnpm run proto:build && pnpm run proto:run && pnpm run proto:cleanup",
+    "gql:gen": "cd bff && go run github.com/99designs/gqlgen generate",
+    "gen": "pnpm run proto:gen && pnpm run gql:gen",
     "dev:backend": "cd backend && go run main.go",
     "dev:bff": "cd bff && go run main.go", 
     "dev:frontend": "cd frontend && pnpm dev",
-    "install:all": "cd backend && go mod tidy && cd ../bff && go mod tidy && cd ../frontend && pnpm install && cd ../tools && go mod tidy"
+    "dev": "echo 'Start all services in separate terminals:\\n  pnpm dev:backend\\n  pnpm dev:bff\\n  pnpm dev:frontend'",
+    "setup": "cd backend && go mod tidy && cd ../bff && go mod tidy && cd ../frontend && pnpm install",
+    "clean": "rm -rf backend/proto/chat bin",
+    "build:backend": "cd backend && go build -o ../bin/backend",
+    "build:bff": "cd bff && go build -o ../bin/bff",
+    "build:frontend": "cd frontend && pnpm build",
+    "build": "mkdir -p bin && pnpm run build:backend && pnpm run build:bff && pnpm run build:frontend"
   },
   "keywords": [
     "chat",
@@ -20,8 +27,5 @@
     "react"
   ],
   "author": "",
-  "license": "MIT",
-  "dependencies": {
-    "@tailwindcss/postcss": "^4.1.12"
-  }
+  "license": "MIT"
 }

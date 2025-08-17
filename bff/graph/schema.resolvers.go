@@ -45,16 +45,16 @@ func (r *queryResolver) Hello(ctx context.Context) (string, error) {
 func (r *subscriptionResolver) MessageAdded(ctx context.Context) (<-chan *model.Message, error) {
 	// Generate unique subscriber ID
 	subscriberID := fmt.Sprintf("sub_%d", time.Now().UnixNano())
-	
+
 	// Subscribe to message broker
 	ch := r.MessageBroker.Subscribe(subscriberID)
-	
+
 	// Clean up subscription when context is done
 	go func() {
 		<-ctx.Done()
 		r.MessageBroker.Unsubscribe(subscriberID)
 	}()
-	
+
 	return ch, nil
 }
 
