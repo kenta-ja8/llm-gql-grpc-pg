@@ -1,0 +1,27 @@
+{
+  "name": "llm-gql-grpc",
+  "version": "1.0.0",
+  "description": "Chat application with React, GraphQL, and gRPC",
+  "scripts": {
+    "proto:get-deps": "cd tools && go get google.golang.org/protobuf/cmd/protoc-gen-go@latest && go get google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest",
+    "proto:build-plugins": "cd tools && mkdir -p bin && go build -o bin/protoc-gen-go google.golang.org/protobuf/cmd/protoc-gen-go && go build -o bin/protoc-gen-go-grpc google.golang.org/grpc/cmd/protoc-gen-go-grpc",
+    "proto:run": "PATH=\"tools/bin:$PATH\" protoc --go_out=backend/proto --go_opt=paths=source_relative --go-grpc_out=backend/proto --go-grpc_opt=paths=source_relative -I proto proto/chat.proto",
+    "proto:clean": "rm -rf tools/bin",
+    "proto:gen": "pnpm run proto:get-deps && pnpm run proto:build-plugins && pnpm run proto:run && pnpm run proto:clean",
+    "dev:backend": "cd backend && go run main.go",
+    "dev:bff": "cd bff && go run main.go", 
+    "dev:frontend": "cd frontend && pnpm dev",
+    "install:all": "cd backend && go mod tidy && cd ../bff && go mod tidy && cd ../frontend && pnpm install && cd ../tools && go mod tidy"
+  },
+  "keywords": [
+    "chat",
+    "graphql",
+    "grpc",
+    "react"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@tailwindcss/postcss": "^4.1.12"
+  }
+}

@@ -1,0 +1,22 @@
+syntax = "proto3";
+
+package chat;
+
+option go_package = "github.com/kenta/llm-gql-grpc/proto/chat";
+
+service ChatService {
+  rpc SendMessage(MessageRequest) returns (MessageResponse);
+}
+
+message MessageRequest {
+  string user_id = 1;
+  string message = 2;
+}
+
+message MessageResponse {
+  string id = 1;
+  string user_id = 2;
+  string message = 3;
+  string ai_response = 4;
+  int64 timestamp = 5;
+}
